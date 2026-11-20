@@ -147,23 +147,27 @@
       </link>
 
       <!-- ===== JOINT'LER: her tekerleği gövdeye bağlayan menteşe =====
-           revolute = tek eksende döner. Eksen (0 0 1) tekerleğin KENDİ z'si;
-           yan yatırdığımız için bu, dünyanın y ekseni = tekerleğin dönme ekseni. -->
+           revolute = tek eksende döner. Eksen tekerleğin KENDİ z'sine göredir.
+           Tekerlekleri roll=+90° ile yatırdığımız için tekerleğin z'si dünyada -y'yi gösterir;
+           bu yüzden (0 0 -1) = dünya +y etrafında dönüş. DiffDrive pozitif dönüşü "ileri" sayar,
+           tekerlek +y etrafında dönünce araç +x'e (ileri) gider.
+           DİKKAT: (0 0 1) yazılırsa ARAÇ GERİ GİDER, odom ise ileri sanar. Bu hata bir kez
+           geri geldi (Aşama 3 testinde: gerçek poz x=-3.3, /odom x=+3.3). Değiştirme. -->
       <joint name="front_left_wheel_joint" type="revolute">
         <parent>chassis</parent><child>front_left_wheel</child>
-        <axis><xyz>0 0 1</xyz></axis>
+        <axis><xyz>0 0 -1</xyz></axis>
       </joint>
       <joint name="front_right_wheel_joint" type="revolute">
         <parent>chassis</parent><child>front_right_wheel</child>
-        <axis><xyz>0 0 1</xyz></axis>
+        <axis><xyz>0 0 -1</xyz></axis>
       </joint>
       <joint name="rear_left_wheel_joint" type="revolute">
         <parent>chassis</parent><child>rear_left_wheel</child>
-        <axis><xyz>0 0 1</xyz></axis>
+        <axis><xyz>0 0 -1</xyz></axis>
       </joint>
       <joint name="rear_right_wheel_joint" type="revolute">
         <parent>chassis</parent><child>rear_right_wheel</child>
-        <axis><xyz>0 0 1</xyz></axis>
+        <axis><xyz>0 0 -1</xyz></axis>
       </joint>
 
       <!-- ===== SÜRÜŞ EKLENTİSİ (GEÇİCİ) =====
@@ -180,6 +184,10 @@
         <wheel_radius>0.05</wheel_radius>
         <topic>cmd_vel</topic>
         <odom_topic>odom</odom_topic>
+        <!-- TF çerçeve adları ROS geleneğine göre (REP-105): odom = başlangıca sabit çerçeve,
+             base_link = aracın kendisi. Varsayılanları "ika_rover/odom" ve "ika_rover/chassis" idi. -->
+        <frame_id>odom</frame_id>
+        <child_frame_id>base_link</child_frame_id>
       </plugin>
 
     </model>
