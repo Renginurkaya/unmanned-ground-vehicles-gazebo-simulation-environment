@@ -1,0 +1,15 @@
+# Parkur ölçüleri. scripts/parkour_generator.py bu dosyayı okuyup bariyerleri çizer.
+# ŞARTNAME = 2026 İKA şartnamesinde yazıyor.   TAHMİNİ = şartnamede yok, biz seçtik.
+# Değiştirince simülasyonu yeniden başlatmak yeterli (yeniden derleme gerekmez).
+# Birimler: m.
+
+road:
+  width: 3.0             # iki bariyerin iç yüzleri arası                    ŞARTNAME 6.1
+  straight_length: 20.0  # her düzlüğün boyu (3 düzlük var)                  ŞARTNAME 6.1
+  turn_radius: 5.0       # U dönüşünde yolun ORTA çizgisinin yarıçapı        TAHMİNİ
+  start_margin: 1.5      # yol, aracın doğduğu noktanın ne kadar gerisinden başlar   TAHMİNİ
+
+barrier:
+  height: 0.8            # (80 ± 10 cm)                                      ŞARTNAME 6.1
+  thickness: 0.1         #                                                   TAHMİNİ
+  stripe_length: 0.5     # bir kırmızı ya da beyaz parçanın boyu             TAHMİNİ

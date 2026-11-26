@@ -1,16 +1,20 @@
 """Simülasyonu başlatır: Gazebo + araç + ROS<->Gazebo köprüsü + RViz2.
 
 Kullanım:
-  ros2 launch ika_sim sim.launch.py                    # Gazebo penceresi + RViz2
+  ros2 launch ika_sim sim.launch.py                    # parkur + Gazebo penceresi + RViz2
+  ros2 launch ika_sim sim.launch.py parkur:=false      # boş dünya + test bloğu
   ros2 launch ika_sim sim.launch.py rviz:=false        # RViz2 olmadan
   ros2 launch ika_sim sim.launch.py gz_flags:="-s -r"  # Gazebo penceresiz (sadece sunucu), testler için
 """
 import os
+import subprocess
+import sys
+import tempfile
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration
@@ -43,12 +47,28 @@ def generate_launch_description():
         'rviz', default_value='true',
         description='RViz2 açılsın mı (true/false)')
 
-    # ros_gz_sim'in hazır launch dosyasını çağırıyoruz; `gz sim <bayraklar> <dünya>` çalıştırır.
-    gz_sim = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(ros_gz_sim_dir, 'launch', 'gz_sim.launch.py')),
-        launch_arguments={'gz_args': [LaunchConfiguration('gz_flags'), ' ', world]}.items(),
-    )
+    parkur_arg = DeclareLaunchArgument(
+        'parkur', default_value='true',
+        description='true: yarışma parkuru, false: boş dünya + test bloğu')
+
+    # parkur:=true ise önce parkur dünyasını üretip geçici bir dosyaya yazıyoruz, sonra Gazebo'yu açıyoruz.
+    # OpaqueFunction: launch argümanlarının değeri belli olduktan SONRA çalışan Python parçası.
+    def start_gazebo(context):
+        world_file = world
+        if LaunchConfiguration('parkur').perform(context).lower() == 'true':
+            world_file = os.path.join(tempfile.mkdtemp(prefix='ika_parkur_'), 'ika_parkur.sdf')
+            subprocess.run(
+                [sys.executable, os.path.join(ika_sim_dir, 'scripts', 'parkour_generator.py'),
+                 os.path.join(ika_sim_dir, 'config', 'parkour_params.yaml'), world, world_file],
+                check=True)
+        # ros_gz_sim'in hazır launch dosyasını çağırıyoruz; `gz sim <bayraklar> <dünya>` çalıştırır.
+        return [IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(ros_gz_sim_dir, 'launch', 'gz_sim.launch.py')),
+            launch_arguments={'gz_args': [LaunchConfiguration('gz_flags'), ' ', world_file]}.items(),
+        )]
+
+    gz_sim = OpaqueFunction(function=start_gazebo)
 
     # xacro programını çalıştırıp URDF metnini üretir (ölçüler vehicle_params.yaml'dan gelir).
     robot_description = ParameterValue(
@@ -91,4 +111,4 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        gz_flags, rviz_arg, gz_sim, robot_state_publisher, spawn, bridge, rviz])
+        gz_flags, rviz_arg, parkur_arg, gz_sim, robot_state_publisher, spawn, bridge, rviz])

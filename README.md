@@ -23,6 +23,7 @@ ros2 launch ika_sim sim.launch.py        # Gazebo penceresi + RViz2
 | Launch argümanı | Varsayılan | Anlamı |
 |---|---|---|
 | `rviz` | `true` | `false` yazılırsa RViz2 açılmaz |
+| `parkur` | `true` | `false` yazılırsa parkur yerine boş dünya + 4 m önde test bloğu açılır |
 | `gz_flags` | `-r` | Gazebo bayrakları. Pencere olmadan: `gz_flags:="-s -r"` (kamera/LiDAR için `-s -r --headless-rendering`) |
 
 ### Aracı sürmek
@@ -32,6 +33,11 @@ ros2 launch ika_sim sim.launch.py        # Gazebo penceresi + RViz2
 ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.5}, angular: {z: 0.3}}"
 # DURDURMAK İÇİN (Ctrl+C aracı durdurmaz, son komut tutulur):
 ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{}"
+# Klavyeyle sürmek için. "turn:=0.1" ŞART: varsayılan dönüş (1.0) çok sert, araç 3 m'lik yolda 4 sn içinde
+# bariyere sürtüp takılıyor. Tuşlar: i düz ileri, u ileri-sol, o ileri-sağ, k dur, , geri, q/z hızı artır/azalt.
+# Araç komutu tutar: u'ya bir kez basınca durmadan dönmeye devam eder; i ile düzelt. j / l araçta işe yaramaz
+# (Ackermann araç yerinde dönemez). Komutlar, terminal penceresi seçiliyken tuşa basınca gider.
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p turn:=0.1
 ```
 
 Aynı bilgisayarda birden fazla simülasyon çalıştırılacaksa `GZ_PARTITION` ve `ROS_DOMAIN_ID` farklı verilmeli;
@@ -83,7 +89,9 @@ odom ── base_link ─┬─ front_left_steering_link ── front_left_wheel
 | `urdf/ika.urdf.xacro` | Araç modeli; ölçüleri yaml'dan okur |
 | `config/ros_gz_bridge.yaml` | Gazebo ↔ ROS topic köprüsü |
 | `config/ika.rviz` | RViz2 yapılandırması |
-| `worlds/ika_world.sdf` | Dünya: zemin, güneş, fizik, test engeli |
+| `config/parkour_params.yaml` | **Parkur ölçüleri** (yol genişliği, düzlük boyu, viraj yarıçapı, bariyer). Şartname / TAHMİNİ ayrımı dosyada yazılı |
+| `scripts/parkour_generator.py` | Parkur ölçülerinden bariyerleri üretir; `sim.launch.py` her açılışta çalıştırır |
+| `worlds/ika_world.sdf` | Temel dünya: zemin, güneş, fizik, sensör eklentileri, test bloğu (parkur bunun üstüne eklenir) |
 
 ## Henüz doğrulanmayanlar / eksikler
 
@@ -93,6 +101,8 @@ odom ── base_link ─┬─ front_left_steering_link ── front_left_wheel
 - **Komut zaman aşımı yok:** komut kesilince araç son hızda gider. Gerçek araçta güvenlik zaman aşımı olup olmadığı sorulmalı.
 - Sensörler gürültüsüz. Kamera çerçevesi `camera_link` (x ileri); görüntü işleme için "optik çerçeve" (z ileri) gerekebilir.
 - `/joint_states` ~1000 Hz yayınlanıyor, hafif bir bilgisayarda yük oluşturabilir.
-- Parkur dünyası (şartnameye uygun) henüz yok; dünyada yalnızca bir test engeli var.
+- Parkurda şimdilik yalnız **yol ve bariyerler** var (3 düzlük, 2 U dönüşü; araç başlangıçta ilk düzlüğün içinde).
+  Aşama engelleri (su, çakıl, eğimler, koniler, kayar engel, atış hedefi, tabelalar) henüz yok.
+  Viraj yarıçapı şartnamede yazmıyor: 5 m TAHMİNİ.
 - Şartname en az 3 kamera (ön, arka, nişan) ister; simülasyonda şu an yalnız ön kamera var.
 - Tekerleklere tork sınırı tanımlı değil: motorların %45 rampayı çıkıp çıkamayacağı bu simülasyonla ölçülemez.
