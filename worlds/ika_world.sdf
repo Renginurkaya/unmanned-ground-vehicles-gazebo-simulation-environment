@@ -12,6 +12,24 @@
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
     <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <!-- Sensörler: Sensors = kamera/LiDAR gibi görüntü üreten sensörleri çizim motoruyla çalıştırır;
+         Imu ve NavSat = IMU ve GPS sensörlerinin verisini hesaplar. -->
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"/>
+
+    <!-- GPS İÇİN: simülasyondaki (0,0) noktasının gerçek dünyadaki enlem/boylamı.
+         heading_deg=0: dünyada +x = Doğu, +y = Kuzey. DEĞERLER TAHMİNİ yer tutucu
+         (yarışma pisti koordinatı gelince değiştir). -->
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <latitude_deg>39.9334</latitude_deg>
+      <longitude_deg>32.8597</longitude_deg>
+      <elevation>850</elevation>
+      <heading_deg>0</heading_deg>
+    </spherical_coordinates>
 
     <!-- GÜNEŞ -->
     <light type="directional" name="sun">
@@ -37,160 +55,24 @@
       </link>
     </model>
 
-    <!-- ===== ARAÇ (Aşama 1: kutu + 4 tekerlek, geçici diferansiyel sürüş) =====
-         TÜM ÖLÇÜLER TAHMİNİ. Makine ekibinden gerçek ölçüler gelince Aşama 4'te
-         URDF/Xacro'ya taşınacak ve parametre olacak. -->
-    <model name="ika_rover">
-      <pose>0 0 0 0 0 0</pose>
-
-      <!-- GÖVDE: 0.6 x 0.24 x 0.1 m kutu.
-           Merkez z=0.08 → alt yüz 0.03 m'de, zemine sürtmesin.
-           Tekerlek yarıçapı 0.05 olduğu için tekerlekler zemine değer, gövde değmez. -->
-      <link name="chassis">
-        <pose>0 0 0.08 0 0 0</pose>
-        <inertial>
-          <mass>50</mass> <!-- TAHMİNİ kg. Değişirse inertia'yı yeniden hesapla -->
-          <!-- Kutu: ixx=m/12(y²+z²) iyy=m/12(x²+z²) izz=m/12(x²+y²) -->
-          <inertia>
-            <ixx>0.2817</ixx><iyy>1.5417</iyy><izz>1.7400</izz>
-            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
-          </inertia>
-        </inertial>
+    <!-- TEST ENGELİ: 0.5 x 0.5 m tabanlı, 0.8 m yüksek sabit blok (şartnamedeki bariyer yüksekliği),
+         merkezi 4 m önde. LiDAR düzlemi yerden 0.55 m olduğu için engel bundan yüksek olmalı.
+         Aşama 6'da gerçek parkurla değiştirilecek. -->
+    <model name="test_obstacle">
+      <static>true</static>
+      <pose>4 0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 0.8</size></box></geometry></collision>
         <visual name="visual">
-          <geometry><box><size>0.6 0.24 0.1</size></box></geometry>
-          <material>
-            <ambient>0.1 0.3 0.8 1</ambient>
-            <diffuse>0.1 0.3 0.8 1</diffuse>
-          </material>
+          <geometry><box><size>0.5 0.5 0.8</size></box></geometry>
+          <material><ambient>0.8 0.2 0.2 1</ambient><diffuse>0.8 0.2 0.2 1</diffuse></material>
         </visual>
-        <collision name="collision">
-          <geometry><box><size>0.6 0.24 0.1</size></box></geometry>
-        </collision>
       </link>
-
-      <!-- ===== TEKERLEKLER =====
-           Dördü de aynı: r=0.05 m, kalınlık 0.04 m, 1 kg.
-           Sadece <pose> farklı: x ön(+)/arka(-), y sol(+)/sağ(-).
-           roll=1.5708 (90°) silindiri yan yatırır (Gazebo silindiri z ekseninde çizer).
-           Silindir ataleti: ixx=iyy=m/12(3r²+h²)  izz=m r²/2 -->
-
-      <link name="front_left_wheel">
-        <pose>0.2 0.17 0.05 1.5708 0 0</pose>
-        <inertial>
-          <mass>1.0</mass>
-          <inertia>
-            <ixx>0.00076</ixx><iyy>0.00076</iyy><izz>0.00125</izz>
-            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
-          </inertia>
-        </inertial>
-        <visual name="visual">
-          <geometry><cylinder><radius>0.05</radius><length>0.04</length></cylinder></geometry>
-          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
-        </visual>
-        <collision name="collision">
-          <geometry><cylinder><radius>0.05</radius><length>0.04</length></cylinder></geometry>
-        </collision>
-      </link>
-
-      <link name="front_right_wheel">
-        <pose>0.2 -0.17 0.05 1.5708 0 0</pose>
-        <inertial>
-          <mass>1.0</mass>
-          <inertia>
-            <ixx>0.00076</ixx><iyy>0.00076</iyy><izz>0.00125</izz>
-            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
-          </inertia>
-        </inertial>
-        <visual name="visual">
-          <geometry><cylinder><radius>0.05</radius><length>0.04</length></cylinder></geometry>
-          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
-        </visual>
-        <collision name="collision">
-          <geometry><cylinder><radius>0.05</radius><length>0.04</length></cylinder></geometry>
-        </collision>
-      </link>
-
-      <link name="rear_left_wheel">
-        <pose>-0.2 0.17 0.05 1.5708 0 0</pose>
-        <inertial>
-          <mass>1.0</mass>
-          <inertia>
-            <ixx>0.00076</ixx><iyy>0.00076</iyy><izz>0.00125</izz>
-            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
-          </inertia>
-        </inertial>
-        <visual name="visual">
-          <geometry><cylinder><radius>0.05</radius><length>0.04</length></cylinder></geometry>
-          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
-        </visual>
-        <collision name="collision">
-          <geometry><cylinder><radius>0.05</radius><length>0.04</length></cylinder></geometry>
-        </collision>
-      </link>
-
-      <link name="rear_right_wheel">
-        <pose>-0.2 -0.17 0.05 1.5708 0 0</pose>
-        <inertial>
-          <mass>1.0</mass>
-          <inertia>
-            <ixx>0.00076</ixx><iyy>0.00076</iyy><izz>0.00125</izz>
-            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
-          </inertia>
-        </inertial>
-        <visual name="visual">
-          <geometry><cylinder><radius>0.05</radius><length>0.04</length></cylinder></geometry>
-          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
-        </visual>
-        <collision name="collision">
-          <geometry><cylinder><radius>0.05</radius><length>0.04</length></cylinder></geometry>
-        </collision>
-      </link>
-
-      <!-- ===== JOINT'LER: her tekerleği gövdeye bağlayan menteşe =====
-           revolute = tek eksende döner. Eksen tekerleğin KENDİ z'sine göredir.
-           Tekerlekleri roll=+90° ile yatırdığımız için tekerleğin z'si dünyada -y'yi gösterir;
-           bu yüzden (0 0 -1) = dünya +y etrafında dönüş. DiffDrive pozitif dönüşü "ileri" sayar,
-           tekerlek +y etrafında dönünce araç +x'e (ileri) gider.
-           DİKKAT: (0 0 1) yazılırsa ARAÇ GERİ GİDER, odom ise ileri sanar. Bu hata bir kez
-           geri geldi (Aşama 3 testinde: gerçek poz x=-3.3, /odom x=+3.3). Değiştirme. -->
-      <joint name="front_left_wheel_joint" type="revolute">
-        <parent>chassis</parent><child>front_left_wheel</child>
-        <axis><xyz>0 0 -1</xyz></axis>
-      </joint>
-      <joint name="front_right_wheel_joint" type="revolute">
-        <parent>chassis</parent><child>front_right_wheel</child>
-        <axis><xyz>0 0 -1</xyz></axis>
-      </joint>
-      <joint name="rear_left_wheel_joint" type="revolute">
-        <parent>chassis</parent><child>rear_left_wheel</child>
-        <axis><xyz>0 0 -1</xyz></axis>
-      </joint>
-      <joint name="rear_right_wheel_joint" type="revolute">
-        <parent>chassis</parent><child>rear_right_wheel</child>
-        <axis><xyz>0 0 -1</xyz></axis>
-      </joint>
-
-      <!-- ===== SÜRÜŞ EKLENTİSİ (GEÇİCİ) =====
-           DiffDrive: sol/sağ tekerlekleri farklı hızda çevirerek sürer, tank gibi.
-           Gerçek araç Ackermann; bu eklenti sadece Aşama 1'de "kutuyu hareket ettir"
-           hedefi için. Aşama 4'te AckermannSteering ile değişecek.
-           cmd_vel topic'inden Twist mesajı dinler, odom topic'ine odometri yayınlar. -->
-      <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
-        <left_joint>front_left_wheel_joint</left_joint>
-        <left_joint>rear_left_wheel_joint</left_joint>
-        <right_joint>front_right_wheel_joint</right_joint>
-        <right_joint>rear_right_wheel_joint</right_joint>
-        <wheel_separation>0.34</wheel_separation> <!-- sol-sağ tekerlek merkezleri arası, m -->
-        <wheel_radius>0.05</wheel_radius>
-        <topic>cmd_vel</topic>
-        <odom_topic>odom</odom_topic>
-        <!-- TF çerçeve adları ROS geleneğine göre (REP-105): odom = başlangıca sabit çerçeve,
-             base_link = aracın kendisi. Varsayılanları "ika_rover/odom" ve "ika_rover/chassis" idi. -->
-        <frame_id>odom</frame_id>
-        <child_frame_id>base_link</child_frame_id>
-      </plugin>
-
     </model>
+
+    <!-- ARAÇ BURADA YOK: Aşama 4'ten beri araç urdf/ika.urdf.xacro dosyasında tanımlı ve
+         sim.launch.py tarafından çalışırken (spawn) bu dünyaya eklenir.
+         (Eski kutu robot + geçici DiffDrive sürümü git geçmişinde duruyor.) -->
 
   </world>
 </sdf>

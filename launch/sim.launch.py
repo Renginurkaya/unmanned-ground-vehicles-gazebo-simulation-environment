@@ -1,4 +1,4 @@
-"""Simülasyonu başlatır: Gazebo + ROS<->Gazebo köprüsü + RViz2.
+"""Simülasyonu başlatır: Gazebo + araç + ROS<->Gazebo köprüsü + RViz2.
 
 Kullanım:
   ros2 launch ika_sim sim.launch.py                    # Gazebo penceresi + RViz2
@@ -7,13 +7,15 @@ Kullanım:
 """
 import os
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import Command, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -22,8 +24,15 @@ def generate_launch_description():
     ros_gz_sim_dir = get_package_share_directory('ros_gz_sim')
 
     world = os.path.join(ika_sim_dir, 'worlds', 'ika_world.sdf')
+    xacro_file = os.path.join(ika_sim_dir, 'urdf', 'ika.urdf.xacro')
+    params_file = os.path.join(ika_sim_dir, 'config', 'vehicle_params.yaml')
     bridge_config = os.path.join(ika_sim_dir, 'config', 'ros_gz_bridge.yaml')
     rviz_config = os.path.join(ika_sim_dir, 'config', 'ika.rviz')
+
+    # Aracı yere değdirmeden hemen üstte doğurmak için tekerlek yarıçapını parametre dosyasından okuyoruz.
+    with open(params_file) as f:
+        params = yaml.safe_load(f)
+    spawn_z = params['wheel']['radius'] + 0.02
 
     # Launch argümanları: komut satırından değiştirilebilen ayarlar (isim:=değer).
     # gz_flags: -r = simülasyonu duraklatmadan başlat, -s = sadece sunucu (pencere açma).
@@ -41,6 +50,28 @@ def generate_launch_description():
         launch_arguments={'gz_args': [LaunchConfiguration('gz_flags'), ' ', world]}.items(),
     )
 
+    # xacro programını çalıştırıp URDF metnini üretir (ölçüler vehicle_params.yaml'dan gelir).
+    robot_description = ParameterValue(
+        Command([FindExecutable(name='xacro'), ' ', xacro_file, ' params_file:=', params_file]),
+        value_type=str)
+
+    # robot_state_publisher: URDF'i /robot_description topic'inde yayınlar ve /joint_states'i
+    # okuyup tekerlek/direksiyon TF'lerini (/tf) üretir.
+    robot_state_publisher = Node(
+        package='robot_state_publisher',
+        executable='robot_state_publisher',
+        parameters=[{'robot_description': robot_description, 'use_sim_time': True}],
+        output='screen',
+    )
+
+    # Spawn: /robot_description'daki modeli çalışan Gazebo dünyasına ekler.
+    spawn = Node(
+        package='ros_gz_sim',
+        executable='create',
+        arguments=['-topic', 'robot_description', '-name', 'ika_rover', '-z', str(spawn_z)],
+        output='screen',
+    )
+
     # Köprü: hangi topic'lerin Gazebo<->ROS arasında geçeceği config/ros_gz_bridge.yaml'da.
     bridge = Node(
         package='ros_gz_bridge',
@@ -49,9 +80,7 @@ def generate_launch_description():
         output='screen',
     )
 
-    # RViz2: aracı ve TF'yi gösterir. use_sim_time=True: RViz saati bilgisayar saatinden değil,
-    # Gazebo'nun yayınladığı /clock'tan alır. Aksi halde TF damgalarıyla saat uyuşmaz ve
-    # RViz mesajları "çok eski/yeni" diye atar.
+    # RViz2: use_sim_time=True: RViz saati bilgisayar saatinden değil, Gazebo'nun /clock'undan alır.
     rviz = Node(
         package='rviz2',
         executable='rviz2',
@@ -61,4 +90,5 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('rviz')),
     )
 
-    return LaunchDescription([gz_flags, rviz_arg, gz_sim, bridge, rviz])
+    return LaunchDescription([
+        gz_flags, rviz_arg, gz_sim, robot_state_publisher, spawn, bridge, rviz])

@@ -1,0 +1,266 @@
+<?xml version="1.0"?>
+<!-- İKA aracı: Ackermann direksiyonlu, 4 tekerlekli.
+     Ölçüler config/vehicle_params.yaml'dan okunur (TAHMİNİ değerler orada işaretli).
+     Eksenler (ROS standardı, REP-103): x ileri, y sol, z yukarı.
+     base_link = iki dingilin ortası, dingil yüksekliğinde (tekerlek merkezi yüksekliği). -->
+<robot name="ika_rover" xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- xacro argümanı: parametre dosyasının yolu. Çağırırken: xacro ika.urdf.xacro params_file:=<yol> -->
+  <xacro:arg name="params_file" default=""/>
+  <xacro:property name="P" value="${xacro.load_yaml('$(arg params_file)')}"/>
+
+  <!-- Sık kullanılan değerlere kısa isimler -->
+  <xacro:property name="wb"        value="${P['geometry']['wheel_base']}"/>
+  <xacro:property name="tw"        value="${P['geometry']['track_width']}"/>
+  <xacro:property name="wr"        value="${P['wheel']['radius']}"/>
+  <xacro:property name="ww"        value="${P['wheel']['width']}"/>
+  <xacro:property name="wm"        value="${P['wheel']['mass']}"/>
+  <xacro:property name="mu"        value="${P['wheel']['friction']}"/>
+  <xacro:property name="cl"        value="${P['chassis']['length']}"/>
+  <xacro:property name="cw"        value="${P['chassis']['width']}"/>
+  <xacro:property name="ch"        value="${P['chassis']['height']}"/>
+  <xacro:property name="cm"        value="${P['chassis']['mass']}"/>
+  <xacro:property name="cz"        value="${P['chassis']['z_offset']}"/>
+  <xacro:property name="steer_max" value="${P['steering']['max_angle']}"/>
+  <xacro:property name="knuckle_m" value="${P['steering']['knuckle_mass']}"/>
+  <xacro:property name="vmax"      value="${P['drive']['max_speed']}"/>
+  <xacro:property name="amax"      value="${P['drive']['max_accel']}"/>
+
+  <!-- Renkler (sadece görüntü için) -->
+  <material name="body_blue"><color rgba="0.1 0.3 0.8 1"/></material>
+  <material name="tire_black"><color rgba="0.1 0.1 0.1 1"/></material>
+  <material name="knuckle_grey"><color rgba="0.5 0.5 0.5 1"/></material>
+
+  <!-- ===== MAKROLAR: tekrar eden parçaları bir kez yazıp parametreyle çağırırız ===== -->
+
+  <!-- Dolu kutunun atalet tensörü: ixx=m/12(y²+z²) ... (x,y,z kutu ölçüleri) -->
+  <xacro:macro name="box_inertial" params="m x y z">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${m/12*(y*y+z*z)}" ixy="0" ixz="0"
+               iyy="${m/12*(x*x+z*z)}" iyz="0"
+               izz="${m/12*(x*x+y*y)}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- Tekerlek: dönme ekseni link'in y ekseni. Silindir varsayılan olarak z ekseninde durur,
+       bu yüzden görüntü/çarpışma geometrisini x etrafında 90° yatırıyoruz. Atalet y eksenine göre. -->
+  <xacro:macro name="wheel_link" params="name">
+    <link name="${name}">
+      <inertial>
+        <mass value="${wm}"/>
+        <inertia ixx="${wm/12*(3*wr*wr+ww*ww)}" ixy="0" ixz="0"
+                 iyy="${wm*wr*wr/2}" iyz="0"
+                 izz="${wm/12*(3*wr*wr+ww*ww)}"/>
+      </inertial>
+      <visual>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wr}" length="${ww}"/></geometry>
+        <material name="tire_black"/>
+      </visual>
+      <collision>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wr}" length="${ww}"/></geometry>
+      </collision>
+    </link>
+    <!-- Gazebo'ya özel: yer sürtünmesi (mu1, mu2 = iki yöndeki sürtünme katsayısı) -->
+    <gazebo reference="${name}">
+      <mu1>${mu}</mu1>
+      <mu2>${mu}</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- Arka tekerlek: gövdeye sadece dönebilen bir eklemle bağlı (direksiyon yok). -->
+  <xacro:macro name="rear_wheel" params="side y">
+    <xacro:wheel_link name="rear_${side}_wheel"/>
+    <joint name="rear_${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="rear_${side}_wheel"/>
+      <origin xyz="${-wb/2} ${y} 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Ön tekerlek: önce direksiyon eklemi (z etrafında döner), onun ucunda tekerlek eklemi (y etrafında). -->
+  <xacro:macro name="front_wheel" params="side y">
+    <link name="front_${side}_steering_link">
+      <inertial>
+        <mass value="${knuckle_m}"/>
+        <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+      </inertial>
+      <visual>
+        <geometry><sphere radius="0.015"/></geometry>
+        <material name="knuckle_grey"/>
+      </visual>
+    </link>
+    <joint name="front_${side}_steering_joint" type="revolute">
+      <parent link="base_link"/>
+      <child link="front_${side}_steering_link"/>
+      <origin xyz="${wb/2} ${y} 0"/>
+      <axis xyz="0 0 1"/>
+      <!-- effort = eklemin uygulayabileceği en büyük tork. Çok küçük olursa tekerlek dönmez. -->
+      <limit lower="${-steer_max}" upper="${steer_max}" effort="100" velocity="5"/>
+    </joint>
+    <xacro:wheel_link name="front_${side}_wheel"/>
+    <joint name="front_${side}_wheel_joint" type="continuous">
+      <parent link="front_${side}_steering_link"/>
+      <child link="front_${side}_wheel"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ===== GÖVDE =====
+       base_link atalet taşımaz (ROS araçlarında kök link boş bırakılır); gövde chassis_link'te. -->
+  <link name="base_link"/>
+
+  <link name="chassis_link">
+    <xacro:box_inertial m="${cm}" x="${cl}" y="${cw}" z="${ch}"/>
+    <visual>
+      <geometry><box size="${cl} ${cw} ${ch}"/></geometry>
+      <material name="body_blue"/>
+    </visual>
+    <collision>
+      <geometry><box size="${cl} ${cw} ${ch}"/></geometry>
+    </collision>
+  </link>
+  <joint name="chassis_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis_link"/>
+    <origin xyz="0 0 ${cz}"/>
+  </joint>
+
+  <!-- ===== TEKERLEKLER: sol y=+, sağ y=- ===== -->
+  <xacro:front_wheel side="left"  y="${ tw/2}"/>
+  <xacro:front_wheel side="right" y="${-tw/2}"/>
+  <xacro:rear_wheel  side="left"  y="${ tw/2}"/>
+  <xacro:rear_wheel  side="right" y="${-tw/2}"/>
+
+  <!-- ===== SENSÖRLER =====
+       Her sensör: (1) base_link'e sabit bağlı küçük bir link (TF çerçevesi olur),
+       (2) o link'e iliştirilmiş bir Gazebo sensörü. Konum/hız değerleri parametre dosyasından.
+       gz_frame_id: Gazebo'nun mesajın başlığına yazacağı çerçeve adı. Yazmazsak, sabit eklemle
+       bağlı link'ler Gazebo'da gövdeyle birleştiği için çerçeve adı yanlış (base_link) çıkar. -->
+  <xacro:property name="S" value="${P['sensors']}"/>
+
+  <xacro:macro name="sensor_mount" params="name xyz">
+    <link name="${name}_link">
+      <visual>
+        <geometry><box size="0.03 0.03 0.03"/></geometry>
+        <material name="knuckle_grey"/>
+      </visual>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="${xyz[0]} ${xyz[1]} ${xyz[2]}"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:sensor_mount name="imu"    xyz="${S['imu']['xyz']}"/>
+  <xacro:sensor_mount name="gps"    xyz="${S['gps']['xyz']}"/>
+  <xacro:sensor_mount name="lidar"  xyz="${S['lidar']['xyz']}"/>
+  <xacro:sensor_mount name="camera" xyz="${S['camera']['xyz']}"/>
+
+  <!-- IMU (ivme + açısal hız + yön). Topic: /imu/data -->
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <always_on>true</always_on>
+      <update_rate>${S['imu']['rate']}</update_rate>
+      <topic>imu/data</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+    </sensor>
+  </gazebo>
+
+  <!-- GPS (enlem/boylam/yükseklik). Topic: /gps/fix. Dünya dosyasında spherical_coordinates gerekir. -->
+  <gazebo reference="gps_link">
+    <sensor name="gps" type="navsat">
+      <always_on>true</always_on>
+      <update_rate>${S['gps']['rate']}</update_rate>
+      <topic>gps/fix</topic>
+      <gz_frame_id>gps_link</gz_frame_id>
+    </sensor>
+  </gazebo>
+
+  <!-- 2D LiDAR: yatay düzlemde 360° tarama (dikey tek ışın). Topic: /scan -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <always_on>true</always_on>
+      <update_rate>${S['lidar']['rate']}</update_rate>
+      <topic>scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>${S['lidar']['samples']}</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>${S['lidar']['min_range']}</min>
+          <max>${S['lidar']['max_range']}</max>
+          <resolution>0.01</resolution>
+        </range>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- Kamera. Topic: /camera/image_raw (görüntü) ve /camera/camera_info (lens bilgisi) -->
+  <gazebo reference="camera_link">
+    <sensor name="camera" type="camera">
+      <always_on>true</always_on>
+      <update_rate>${S['camera']['rate']}</update_rate>
+      <topic>camera/image_raw</topic>
+      <gz_frame_id>camera_link</gz_frame_id>
+      <camera>
+        <horizontal_fov>${S['camera']['hfov']}</horizontal_fov>
+        <image>
+          <width>${S['camera']['width']}</width>
+          <height>${S['camera']['height']}</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip><near>0.1</near><far>100</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <!-- ===== GAZEBO EKLENTİLERİ ===== -->
+  <gazebo>
+    <!-- AckermannSteering: Twist komutunu (linear.x = hız, angular.z = dönüş hızı) tekerlek hızlarına
+         ve ön tekerlek direksiyon açılarına çevirir; odometri ve TF yayınlar. -->
+    <plugin filename="gz-sim-ackermann-steering-system"
+            name="gz::sim::systems::AckermannSteering">
+      <left_joint>front_left_wheel_joint</left_joint>
+      <left_joint>rear_left_wheel_joint</left_joint>
+      <right_joint>front_right_wheel_joint</right_joint>
+      <right_joint>rear_right_wheel_joint</right_joint>
+      <left_steering_joint>front_left_steering_joint</left_steering_joint>
+      <right_steering_joint>front_right_steering_joint</right_steering_joint>
+      <kingpin_width>${tw}</kingpin_width>
+      <steering_limit>${steer_max}</steering_limit>
+      <wheel_base>${wb}</wheel_base>
+      <wheel_separation>${tw}</wheel_separation>
+      <wheel_radius>${wr}</wheel_radius>
+      <min_velocity>${-vmax}</min_velocity>
+      <max_velocity>${vmax}</max_velocity>
+      <min_acceleration>${-amax}</min_acceleration>
+      <max_acceleration>${amax}</max_acceleration>
+      <topic>cmd_vel</topic>
+      <odom_topic>odom</odom_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+    </plugin>
+
+    <!-- JointStatePublisher: tüm eklemlerin açı/hızını yayınlar (RViz'deki model için gerekli). -->
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher"/>
+  </gazebo>
+
+</robot>

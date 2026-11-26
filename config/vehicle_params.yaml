@@ -1,0 +1,64 @@
+# Araç parametreleri: aracın TÜM ölçüleri ve fiziksel değerleri BURADA durur.
+# urdf/ika.urdf.xacro bu dosyayı okur; modelde sayı gömülü değildir.
+#
+# !!! DEĞERLER TAHMİNİDİR !!!  Makine ekibinden gerçek ölçü gelince sadece bu dosyayı güncelle.
+# Ancak ölçüler 2026 İKA şartnamesinin (madde 7.1) SINIRLARI İÇİNDE seçildi:
+#   boy 1.2 - 2.0 m  |  genişlik 0.75 - 1.2 m  |  yükseklik >= 0.4 m ve < 1.25 x genişlik
+# Madde 7.4: dönüş yarıçapı 5 m'yi sağlamalı. Madde 7.3: 15 cm dik engelde gövde korunmalı.
+# Birimler: uzunluk m, kütle kg, açı rad, hız m/s.
+
+chassis:               # gövde (düz kutu). Aracın toplam boyu = gövde boyu
+  length: 1.40         # x yönü (ön-arka)                        TAHMİNİ
+  width: 0.44          # y yönü (tekerleklerin ARASINDA kalır)   TAHMİNİ
+  height: 0.25         # z yönü                                  TAHMİNİ
+  mass: 50.0           # kg                                      TAHMİNİ
+  z_offset: 0.15       # gövde merkezi, dingil yüksekliğinin kaç m üstünde   TAHMİNİ
+                       # (gövde altı yerden 0.225 m yukarıda kalır)
+
+wheel:                 # dört tekerlek aynı
+  radius: 0.20         #                                         TAHMİNİ
+  width: 0.12          #                                         TAHMİNİ
+  mass: 3.0            #                                         TAHMİNİ
+  friction: 1.0        # yer sürtünme katsayısı                  TAHMİNİ
+
+geometry:
+  wheel_base: 0.90     # ön ve arka dingil arası mesafe          TAHMİNİ
+  track_width: 0.76    # sol ve sağ tekerlek merkezleri arası    TAHMİNİ
+                       # (toplam genişlik = track_width + wheel.width = 0.88 m)
+
+steering:              # Ackermann direksiyon (yalnız ön tekerlekler döner)
+  max_angle: 0.5       # en fazla direksiyon açısı (≈28.6°)      TAHMİNİ
+  knuckle_mass: 0.5    # her ön tekerlek taşıyıcı parçası, kg    TAHMİNİ
+
+drive:
+  max_speed: 2.0       # en yüksek ileri/geri hız                TAHMİNİ
+  max_accel: 3.0       # en yüksek ivme                          TAHMİNİ
+
+sensors:               # xyz = sensörün base_link'e göre konumu (m): x ileri, y sol, z yukarı
+                       # (base_link yerden wheel.radius = 0.20 m yukarıda)
+  imu:                 # BNO055 yerine geçen ideal (gürültüsüz) IMU            marka/konum TAHMİNİ
+    xyz: [0.0, 0.0, 0.15]
+    rate: 100          # Hz
+  gps:                 # LiDAR düzleminin ÜSTÜNDE: yoksa LiDAR'ın 360° görüşünü keser
+    xyz: [-0.45, 0.0, 0.50]
+    rate: 10           # Hz                                                    TAHMİNİ
+  lidar:               # 2D LiDAR (düz, tek halka). Tarama düzlemi yerden 0.55 m:
+                       # bariyeri (0.8 m) ve koniyi (0.75 m) görür; 15 cm engeli ve tümseği GÖRMEZ
+    xyz: [0.55, 0.0, 0.35]                                                     # TAHMİNİ
+    rate: 10           # Hz
+    samples: 360       # bir turdaki ışın sayısı
+    min_range: 0.15    # m
+    max_range: 12.0    # m
+  camera:              # ön kamera (gövdenin ön yüzünde)                       TAHMİNİ
+    xyz: [0.72, 0.0, 0.22]
+    rate: 30           # Hz
+    width: 640         # piksel
+    height: 480
+    hfov: 1.047        # yatay görüş açısı, rad (≈60°)
+
+# (GPS'in dünyadaki başlangıç koordinatı araca değil dünyaya ait: worlds/ika_world.sdf içinde.)
+
+# Henüz YOK:
+#  - bağımsız süspansiyon (yay sertliği, sönümleme, strok gerekli)
+#  - sensör gürültüsü
+#  - şartname 6.12: en az 3 kamera (ön, arka, nişan) + lazer. Şu an yalnız ön kamera var.
