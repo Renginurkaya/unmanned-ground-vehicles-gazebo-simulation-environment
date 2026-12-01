@@ -43,6 +43,14 @@
   gz_type_name: "gz.msgs.Pose_V"
   direction: GZ_TO_ROS
 
+# PARKUR (yalnız simülasyonda): kayar engelin hedef konumu, scripts/kayar_engel.py -> Gazebo.
+# Gerçek araçta böyle bir topic yok; takım kodu bunu kullanmamalı.
+- ros_topic_name: "/parkur/kayar_engel/komut"
+  gz_topic_name: "/parkur/kayar_engel/komut"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+
 # ===== SENSÖRLER (hepsi Gazebo -> ROS) =====
 # NOT: topic adları (/imu/data, /gps/fix, /scan, /camera/...) ROS'ta yaygın olan adlardır.
 #      Gerçek aracın sürücüleri farklı ad kullanıyorsa BURADAKİ ros_topic_name değiştirilmeli.

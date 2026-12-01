@@ -13,3 +13,60 @@ barrier:
   height: 0.8            # (80 ± 10 cm)                                      ŞARTNAME 6.1
   thickness: 0.1         #                                                   TAHMİNİ
   stripe_length: 0.5     # bir kırmızı ya da beyaz parçanın boyu             TAHMİNİ
+
+# --- 2. DÜZLÜKTEKİ ENGELLER ---
+# s      = 2. düzlüğün başından, gidiş yönünde mesafe
+# offset = yolun ortasından uzaklık (artı = gidiş yönünün solu, eksi = sağı)
+
+cones:                   # 5. aşama: trafik konileri
+  base: 0.4              # kare tabanın kenarı              ŞARTNAME 6.7 (40 ± 10 cm)
+  height: 0.75           #                                  ŞARTNAME 6.7 (75 ± 5 cm)
+  mass: 3.0              # kg (değince devrilip kayabilir)  TAHMİNİ
+  # Dizilimi yarış günü hakemler belirler (ŞARTNAME 6.7). Aşağıdaki, parkur çiziminden TAHMİNİ:
+  # iki sıra, şaşırtmalı. Araç (0.88 m) ortadan geçerken her yanda yalnız ~6 cm pay kalır.
+  # Başka dizilim denemek için bu listeyi değiştirin.
+  positions:             # [s, offset]
+    - [6.00,  0.70]
+    - [7.25, -0.70]
+    - [8.50,  0.70]
+    - [9.75, -0.70]
+    - [11.00,  0.70]
+    - [12.25, -0.70]
+    - [13.50,  0.70]
+    - [14.75, -0.70]
+
+sliding_obstacle:        # 6. aşama: kayar engel (sürekli sağa-sola gidip gelir)
+  s: 17.5                # çizimde 2. düzlüğün sonuna yakın          TAHMİNİ
+  width: 1.0             #                                           ŞARTNAME 6.8
+  speed: 0.2             # m/s, uçlarda beklemez                     ŞARTNAME 6.8
+  travel: 2.1            # pano merkezi ortadan en çok bu kadar uzaklaşır (tamamen dışarı çıkar)  TAHMİNİ
+  thickness: 0.05        #                                           TAHMİNİ
+  bottom: 0.1            # panonun alt kenarı, yerden yükseklik      TAHMİNİ (LiDAR 0.55'te görür)
+  top: 1.4               # panonun üst kenarı                        TAHMİNİ
+  barrier_gap: 0.3       # pano geçsin diye bariyerde bırakılan aralık   TAHMİNİ
+
+# --- AŞAMA TABELALARI (şartname 6.2) ---
+signs:
+  outer_diameter: 0.60   # tabelanın dış çapı                                 ŞARTNAME 6.2
+  center_height: 1.30    # merkezin yerden yüksekliği (bariyerin üstünden görünsün)  TAHMİNİ
+  side_offset: 1.90      # yol ortasından, gidiş yönünün SAĞINDA (bariyerin hemen dışı)  TAHMİNİ
+  # [numara, düzlük (1-3), s]. Yerler çizime göre TAHMİNİ; her tabela kendi engelinden önce durur.
+  list:
+    - [1, 1, 6.0]        # su geçişi ve yağmur     (engel henüz yok)
+    - [2, 1, 11.0]       # çakıllı yol             (henüz yok)
+    - [3, 1, 15.0]       # yan eğim                (henüz yok)
+    - [4, 2, 1.0]        # dik engel               (henüz yok)
+    - [5, 2, 4.5]        # trafik konileri
+    - [6, 2, 15.8]       # kayar engel
+    - [7, 3, 1.0]        # engebeli arazi          (henüz yok)
+    - [8, 3, 7.5]        # dik eğim çıkış          (henüz yok)
+    - [9, 3, 10.5]       # atış bölgesi            (henüz yok)
+    - [10, 3, 13.0]      # dik eğim iniş           (henüz yok)
+    # 11 = hızlanma parkuru: ayrı pist yapılınca eklenecek.
+
+# --- ATIŞ HEDEFİ (şartname 6.10, Şekil 5) ---
+target:
+  width: 0.42            # A3 kâğıt, yatay              ŞARTNAME 6.10
+  height: 0.297          #                              ŞARTNAME 6.10
+  s: 24.0                # 3. düzlüğün başından; bitişin ötesinde. Atış bölgesine (s≈11) uzaklık 13 m (şartname: en az 10 m)  TAHMİNİ
+  center_height: 1.50    # hedef merkezinin yerden yüksekliği                  TAHMİNİ

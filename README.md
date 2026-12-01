@@ -60,6 +60,7 @@ Hız sütunu simülasyonda ölçülen gerçek yayın hızıdır.
 | `/scan` | `sensor_msgs/msg/LaserScan` | sim → ROS | `lidar_link` | 10 Hz | 2D, 360 ışın, 0.15–12 m |
 | `/camera/image_raw` | `sensor_msgs/msg/Image` | sim → ROS | `camera_link` | 30 Hz | 640x480, `rgb8` |
 | `/camera/camera_info` | `sensor_msgs/msg/CameraInfo` | sim → ROS | `camera_link` | – | |
+| `/parkur/kayar_engel/komut` | `std_msgs/msg/Float64` | ROS → sim | – | 50 Hz | **Yalnız simülasyonda** (parkur açıkken). Kayar engelin hedef konumu; takım kodu bunu KULLANMAMALI, engeli LiDAR/kamera ile bulmalı |
 
 Topic eşleştirmeleri `config/ros_gz_bridge.yaml` dosyasındadır. Gerçek aracın topic adları farklıysa
 `ros_topic_name` satırları değiştirilir, başka bir yere dokunmak gerekmez.
@@ -90,7 +91,10 @@ odom ── base_link ─┬─ front_left_steering_link ── front_left_wheel
 | `config/ros_gz_bridge.yaml` | Gazebo ↔ ROS topic köprüsü |
 | `config/ika.rviz` | RViz2 yapılandırması |
 | `config/parkour_params.yaml` | **Parkur ölçüleri** (yol genişliği, düzlük boyu, viraj yarıçapı, bariyer). Şartname / TAHMİNİ ayrımı dosyada yazılı |
-| `scripts/parkour_generator.py` | Parkur ölçülerinden bariyerleri üretir; `sim.launch.py` her açılışta çalıştırır |
+| `scripts/parkour_generator.py` | Parkur ölçülerinden bariyerleri, konileri ve kayar engeli üretir; `sim.launch.py` her açılışta çalıştırır |
+| `scripts/kayar_engel.py` | Kayar engeli 20 cm/s ile gidip getiren ROS düğümü |
+| `scripts/gorsel_uret.py` | Aşama tabelası ve atış hedefi görsellerini üretir (yalnız görseli değiştirmek istenirse çalıştırılır) |
+| `media/` | Tabela (1–11) ve hedef görselleri ile yüzey dosyaları; görüntü işleme eğitimi için de kullanılabilir |
 | `worlds/ika_world.sdf` | Temel dünya: zemin, güneş, fizik, sensör eklentileri, test bloğu (parkur bunun üstüne eklenir) |
 
 ## Henüz doğrulanmayanlar / eksikler
@@ -101,8 +105,14 @@ odom ── base_link ─┬─ front_left_steering_link ── front_left_wheel
 - **Komut zaman aşımı yok:** komut kesilince araç son hızda gider. Gerçek araçta güvenlik zaman aşımı olup olmadığı sorulmalı.
 - Sensörler gürültüsüz. Kamera çerçevesi `camera_link` (x ileri); görüntü işleme için "optik çerçeve" (z ileri) gerekebilir.
 - `/joint_states` ~1000 Hz yayınlanıyor, hafif bir bilgisayarda yük oluşturabilir.
-- Parkurda şimdilik yalnız **yol ve bariyerler** var (3 düzlük, 2 U dönüşü; araç başlangıçta ilk düzlüğün içinde).
-  Aşama engelleri (su, çakıl, eğimler, koniler, kayar engel, atış hedefi, tabelalar) henüz yok.
-  Viraj yarıçapı şartnamede yazmıyor: 5 m TAHMİNİ.
+- Parkurda olanlar: yol ve bariyerler (3 düzlük, 2 U dönüşü), 2. düzlükte **8 koni** ve **kayar engel**,
+  **1–10 numaralı aşama tabelaları** (60 cm, yolun sağında) ve bitişin ötesinde **atış hedefi** (A3).
+  Henüz yok: su, çakıl, yan eğim, 15 cm dik engel, tümsek, %45 rampalar, hızlanma pisti (11 numaralı tabela onunla gelecek).
+- Tabela yazı tipi şartnamede Arial Black; kurulu olmadığı için benzeri (DejaVu Sans Bold, kalınlaştırılmış) kullanıldı.
+  Tabela ve hedefin yeri/yüksekliği TAHMİNİ (`config/parkour_params.yaml`).
+- Ön kamera (640x480, 60°) hedefi atış bölgesinden yalnız ≈8 piksel genişlikte görür: nişan için ayrı, dar açılı kamera gerekir.
+- Koni dizilimi yarış günü hakemlerce belirlenir; buradaki, parkur çiziminden TAHMİNİ (`config/parkour_params.yaml` listesi).
+  Viraj yarıçapı (5 m), kayar engelin yeri/yüksekliği ve bariyerdeki geçiş aralığı da TAHMİNİ.
+- Kayar engelin alt kenarı 0.1 m kabul edildi; gerçekte 0.55 m'den yukarıdaysa 2D LiDAR onu göremez.
 - Şartname en az 3 kamera (ön, arka, nişan) ister; simülasyonda şu an yalnız ön kamera var.
 - Tekerleklere tork sınırı tanımlı değil: motorların %45 rampayı çıkıp çıkamayacağı bu simülasyonla ölçülemez.

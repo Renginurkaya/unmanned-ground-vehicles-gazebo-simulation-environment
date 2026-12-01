@@ -14,7 +14,8 @@ import tempfile
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
+                            OpaqueFunction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration
@@ -55,18 +56,25 @@ def generate_launch_description():
     # OpaqueFunction: launch argümanlarının değeri belli olduktan SONRA çalışan Python parçası.
     def start_gazebo(context):
         world_file = world
+        extra = []
         if LaunchConfiguration('parkur').perform(context).lower() == 'true':
+            parkour_params = os.path.join(ika_sim_dir, 'config', 'parkour_params.yaml')
             world_file = os.path.join(tempfile.mkdtemp(prefix='ika_parkur_'), 'ika_parkur.sdf')
             subprocess.run(
                 [sys.executable, os.path.join(ika_sim_dir, 'scripts', 'parkour_generator.py'),
-                 os.path.join(ika_sim_dir, 'config', 'parkour_params.yaml'), world, world_file],
+                 parkour_params, world, world_file],
                 check=True)
+            # Kayar engeli gidip getiren küçük düğüm.
+            extra.append(ExecuteProcess(
+                cmd=[sys.executable, os.path.join(ika_sim_dir, 'scripts', 'kayar_engel.py'),
+                     parkour_params, '--ros-args', '-p', 'use_sim_time:=true'],
+                output='screen'))
         # ros_gz_sim'in hazır launch dosyasını çağırıyoruz; `gz sim <bayraklar> <dünya>` çalıştırır.
         return [IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 os.path.join(ros_gz_sim_dir, 'launch', 'gz_sim.launch.py')),
             launch_arguments={'gz_args': [LaunchConfiguration('gz_flags'), ' ', world_file]}.items(),
-        )]
+        )] + extra
 
     gz_sim = OpaqueFunction(function=start_gazebo)
 
