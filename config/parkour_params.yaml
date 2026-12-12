@@ -45,6 +45,50 @@ sliding_obstacle:        # 6. aşama: kayar engel (sürekli sağa-sola gidip gel
   top: 1.4               # panonun üst kenarı                        TAHMİNİ
   barrier_gap: 0.3       # pano geçsin diye bariyerde bırakılan aralık   TAHMİNİ
 
+# --- 6.4: EĞİMLER VE YÜKSELTİLMİŞ ENGELLER ---
+# straight = hangi düzlükte (1, 2 ya da 3); s = o düzlüğün başından mesafe; hepsi yolun tam genişliğinde.
+
+side_slope:              # 3. aşama: yan eğim (yol yüzeyi yana yatar)
+  straight: 1
+  s_start: 15.0          # yatışın başladığı yer (tabela 3 hemen öncesinde)   TAHMİNİ
+  approach: 1.5          # yatışın %0'dan %20'ye çıktığı uzunluk (çıkışta da aynısı)  TAHMİNİ
+  hold: 2.0              # sabit %20 yatışlı bölüm                            TAHMİNİ
+  grade: 0.20            # yan eğim                                           ŞARTNAME 6.5
+  high_side: right       # yüksek olan taraf (right = gidiş yönünün sağı): yüzey SOLA alçalır, araç sola yatar
+                         # (kullanıcı isteği 2026-12-12; left yazarsanız yüzey sağa yatar)    TAHMİNİ
+
+block:                   # 4. aşama: dik engel (düz üstlü, dik yüzlü blok)
+  straight: 2
+  s: 2.0                 #                                                    TAHMİNİ (tabela 4 s=1)
+  length: 1.5            # yol boyunca uzunluk                                TAHMİNİ
+  height: 0.15           #                                                    ŞARTNAME 6.6
+
+bumps:                   # 7. aşama: engebeli arazi (tümsekler)
+  straight: 3
+  height: 0.05           # ŞARTNAME 6.9, Şekil 4
+  base: 0.20             # tabandaki genişlik, yol boyunca                    ŞARTNAME 6.9, Şekil 4
+  top: 0.08              # üstteki genişlik                                   TAHMİNİ
+  # Sayı ve yerleşim yarış günü hakemlerce belirlenir (ŞARTNAME 6.9). Aşağıdaki, çizimdeki gibi
+  # şaşırtmalı (sol yarı / sağ yarı): TAHMİNİ. taraf: left, right ya da full (yolun tamamı).
+  positions:             # [s, taraf]
+    - [2.00, left]
+    - [2.75, right]
+    - [3.50, left]
+    - [4.25, right]
+    - [5.00, left]
+    - [5.75, right]
+    - [6.50, left]
+    - [7.25, right]
+
+steep_slope:             # 8-9-10. aşamalar: %45 çıkış, platform (atış bölgesi), %45 iniş
+  straight: 3
+  s_start: 8.0           # rampa çıkışının başı (tabela 8 s=7.5)              TAHMİNİ
+  grade: 0.45            #                                                    ŞARTNAME 6.10
+  platform_height: 1.0   # şartnamede yok; kullanıcı 1.0 m seçti              TAHMİNİ
+  platform_length: 3.0   # atış platformunun yol boyunca uzunluğu             TAHMİNİ
+  stop_mark_at: 0.5      # "stop" işareti rampanın neresinde (0.5 = ortası)   TAHMİNİ
+  stop_mark_depth: 0.5   # işaretin rampa boyunca genişliği                   TAHMİNİ
+
 # --- AŞAMA TABELALARI (şartname 6.2) ---
 signs:
   outer_diameter: 0.60   # tabelanın dış çapı                                 ŞARTNAME 6.2
@@ -54,14 +98,14 @@ signs:
   list:
     - [1, 1, 6.0]        # su geçişi ve yağmur     (engel henüz yok)
     - [2, 1, 11.0]       # çakıllı yol             (henüz yok)
-    - [3, 1, 15.0]       # yan eğim                (henüz yok)
-    - [4, 2, 1.0]        # dik engel               (henüz yok)
+    - [3, 1, 15.0]       # yan eğim
+    - [4, 2, 1.0]        # dik engel
     - [5, 2, 4.5]        # trafik konileri
     - [6, 2, 15.8]       # kayar engel
-    - [7, 3, 1.0]        # engebeli arazi          (henüz yok)
-    - [8, 3, 7.5]        # dik eğim çıkış          (henüz yok)
-    - [9, 3, 10.5]       # atış bölgesi            (henüz yok)
-    - [10, 3, 13.0]      # dik eğim iniş           (henüz yok)
+    - [7, 3, 1.0]        # engebeli arazi
+    - [8, 3, 7.5]        # dik eğim çıkış
+    - [9, 3, 10.5]       # atış bölgesi (platform)
+    - [10, 3, 13.0]      # dik eğim iniş
     # 11 = hızlanma parkuru: ayrı pist yapılınca eklenecek.
 
 # --- ATIŞ HEDEFİ (şartname 6.10, Şekil 5) ---

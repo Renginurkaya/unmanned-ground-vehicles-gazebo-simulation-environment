@@ -52,7 +52,7 @@
   direction: ROS_TO_GZ
 
 # ===== SENSÖRLER (hepsi Gazebo -> ROS) =====
-# NOT: topic adları (/imu/data, /gps/fix, /scan, /camera/...) ROS'ta yaygın olan adlardır.
+# NOT: topic adları (/imu/data, /gps/fix, /scan, /camera/<ön|arka|nişan>/...) ROS'ta yaygın olan adlardır.
 #      Gerçek aracın sürücüleri farklı ad kullanıyorsa BURADAKİ ros_topic_name değiştirilmeli.
 - ros_topic_name: "/imu/data"
   gz_topic_name: "/imu/data"
@@ -72,14 +72,38 @@
   gz_type_name: "gz.msgs.LaserScan"
   direction: GZ_TO_ROS
 
-- ros_topic_name: "/camera/image_raw"
-  gz_topic_name: "/camera/image_raw"
+- ros_topic_name: "/camera/front/image_raw"
+  gz_topic_name: "/camera/front/image_raw"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"
   direction: GZ_TO_ROS
 
-- ros_topic_name: "/camera/camera_info"
-  gz_topic_name: "/camera/camera_info"
+- ros_topic_name: "/camera/front/camera_info"
+  gz_topic_name: "/camera/front/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/camera/rear/image_raw"
+  gz_topic_name: "/camera/rear/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/camera/rear/camera_info"
+  gz_topic_name: "/camera/rear/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/camera/aim/image_raw"
+  gz_topic_name: "/camera/aim/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/camera/aim/camera_info"
+  gz_topic_name: "/camera/aim/camera_info"
   ros_type_name: "sensor_msgs/msg/CameraInfo"
   gz_type_name: "gz.msgs.CameraInfo"
   direction: GZ_TO_ROS

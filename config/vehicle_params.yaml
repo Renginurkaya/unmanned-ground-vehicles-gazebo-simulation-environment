@@ -49,16 +49,35 @@ sensors:               # xyz = sensörün base_link'e göre konumu (m): x ileri,
     samples: 360       # bir turdaki ışın sayısı
     min_range: 0.15    # m
     max_range: 12.0    # m
-  camera:              # ön kamera (gövdenin ön yüzünde)                       TAHMİNİ
-    xyz: [0.72, 0.0, 0.22]
-    rate: 30           # Hz
-    width: 640         # piksel
-    height: 480
-    hfov: 1.047        # yatay görüş açısı, rad (≈60°)
+  cameras:             # şartname 6.12: ön (sürüş), arka (geri sürüş) ve nişan kamerası. HEPSİ TAHMİNİ
+                       # (görüntü işleme ekibinin beklediği çözünürlük/görüş açısı gelince güncellenecek)
+                       # rpy = dönüş (roll pitch yaw, rad): yaw=3.14159 geriye bakar, pitch eksi = yukarı bakar
+    front:             # ileri sürüş kamerası (gövdenin ön yüzünde)
+      xyz: [0.72, 0.0, 0.22]
+      rpy: [0.0, 0.0, 0.0]
+      rate: 30         # Hz
+      width: 640       # piksel
+      height: 480
+      hfov: 1.047      # yatay görüş açısı, rad (≈60°)
+    rear:              # geri sürüş kamerası (gövdenin arka yüzünde, geriye bakar)
+      xyz: [-0.72, 0.0, 0.22]
+      rpy: [0.0, 0.0, 3.14159]
+      rate: 15         # işlemciyi yormasın diye düşük
+      width: 640
+      height: 480
+      hfov: 1.047
+    aim:               # nişan kamerası: dar açılı, yüksek çözünürlük. Şimdilik SABİT (pan/tilt taret sonra eklenecek)
+      xyz: [0.40, 0.0, 0.50]     # LiDAR düzleminin (0.35) üstünde: LiDAR'ı kesmesin
+      rpy: [0.0, 0.0, 0.0]       # düz bakar: atış 1.0 m yüksek platformdan yapılır, hedef merkezi (1.5 m) kameradan
+                                 # (1.7 m) ~0.2 m aşağıda kalır. Yerden bakınca hedef görünmez: taret (pan/tilt) gerekir.
+      rate: 15
+      width: 1280
+      height: 720
+      hfov: 0.35       # ≈20°
 
 # (GPS'in dünyadaki başlangıç koordinatı araca değil dünyaya ait: worlds/ika_world.sdf içinde.)
 
 # Henüz YOK:
 #  - bağımsız süspansiyon (yay sertliği, sönümleme, strok gerekli)
 #  - sensör gürültüsü
-#  - şartname 6.12: en az 3 kamera (ön, arka, nişan) + lazer. Şu an yalnız ön kamera var.
+#  - nişan kamerasının pan/tilt tareti ve lazer işaretleyici (şartname 6.12). 3 kamera VAR.

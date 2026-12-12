@@ -142,7 +142,7 @@
        bağlı link'ler Gazebo'da gövdeyle birleştiği için çerçeve adı yanlış (base_link) çıkar. -->
   <xacro:property name="S" value="${P['sensors']}"/>
 
-  <xacro:macro name="sensor_mount" params="name xyz">
+  <xacro:macro name="sensor_mount" params="name xyz rpy">
     <link name="${name}_link">
       <visual>
         <geometry><box size="0.03 0.03 0.03"/></geometry>
@@ -152,14 +152,40 @@
     <joint name="${name}_joint" type="fixed">
       <parent link="base_link"/>
       <child link="${name}_link"/>
-      <origin xyz="${xyz[0]} ${xyz[1]} ${xyz[2]}"/>
+      <origin xyz="${xyz[0]} ${xyz[1]} ${xyz[2]}" rpy="${rpy[0]} ${rpy[1]} ${rpy[2]}"/>
     </joint>
   </xacro:macro>
 
-  <xacro:sensor_mount name="imu"    xyz="${S['imu']['xyz']}"/>
-  <xacro:sensor_mount name="gps"    xyz="${S['gps']['xyz']}"/>
-  <xacro:sensor_mount name="lidar"  xyz="${S['lidar']['xyz']}"/>
-  <xacro:sensor_mount name="camera" xyz="${S['camera']['xyz']}"/>
+  <xacro:sensor_mount name="imu"   xyz="${S['imu']['xyz']}"   rpy="${[0, 0, 0]}"/>
+  <xacro:sensor_mount name="gps"   xyz="${S['gps']['xyz']}"   rpy="${[0, 0, 0]}"/>
+  <xacro:sensor_mount name="lidar" xyz="${S['lidar']['xyz']}" rpy="${[0, 0, 0]}"/>
+
+  <!-- Kamera: bir makro, üç kez çağrılır (ön, arka, nişan). Her biri kendi link'ine, kendi topic'ine sahip:
+       /camera/<ad>/image_raw (görüntü) ve /camera/<ad>/camera_info (lens bilgisi). Ayarlar yaml'dan. -->
+  <xacro:macro name="camera_sensor" params="name cfg">
+    <xacro:sensor_mount name="camera_${name}" xyz="${cfg['xyz']}" rpy="${cfg['rpy']}"/>
+    <gazebo reference="camera_${name}_link">
+      <sensor name="camera_${name}" type="camera">
+        <always_on>true</always_on>
+        <update_rate>${cfg['rate']}</update_rate>
+        <topic>camera/${name}/image_raw</topic>
+        <gz_frame_id>camera_${name}_link</gz_frame_id>
+        <camera>
+          <horizontal_fov>${cfg['hfov']}</horizontal_fov>
+          <image>
+            <width>${cfg['width']}</width>
+            <height>${cfg['height']}</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip><near>0.1</near><far>100</far></clip>
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:camera_sensor name="front" cfg="${S['cameras']['front']}"/>
+  <xacro:camera_sensor name="rear"  cfg="${S['cameras']['rear']}"/>
+  <xacro:camera_sensor name="aim"   cfg="${S['cameras']['aim']}"/>
 
   <!-- IMU (ivme + açısal hız + yön). Topic: /imu/data -->
   <gazebo reference="imu_link">
@@ -209,25 +235,6 @@
           <resolution>0.01</resolution>
         </range>
       </lidar>
-    </sensor>
-  </gazebo>
-
-  <!-- Kamera. Topic: /camera/image_raw (görüntü) ve /camera/camera_info (lens bilgisi) -->
-  <gazebo reference="camera_link">
-    <sensor name="camera" type="camera">
-      <always_on>true</always_on>
-      <update_rate>${S['camera']['rate']}</update_rate>
-      <topic>camera/image_raw</topic>
-      <gz_frame_id>camera_link</gz_frame_id>
-      <camera>
-        <horizontal_fov>${S['camera']['hfov']}</horizontal_fov>
-        <image>
-          <width>${S['camera']['width']}</width>
-          <height>${S['camera']['height']}</height>
-          <format>R8G8B8</format>
-        </image>
-        <clip><near>0.1</near><far>100</far></clip>
-      </camera>
     </sensor>
   </gazebo>
 

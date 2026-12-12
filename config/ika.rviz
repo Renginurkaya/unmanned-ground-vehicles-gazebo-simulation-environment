@@ -116,21 +116,51 @@ Visualization Manager:
       Use Fixed Frame: true
       Use rainbow: false
       Value: true
-    # Kamera görüntüsü: /camera/image_raw (RViz'de ayrı küçük bir pencere olarak açılır).
+    # Ön kamera: /camera/front/image_raw (RViz'de ayrı küçük bir pencere olarak açılır).
     - Class: rviz_default_plugins/Image
       Enabled: true
       Max Value: 1
       Median window: 5
       Min Value: 0
-      Name: Camera
+      Name: Kamera ön
       Normalize Range: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /camera/image_raw
+        Value: /camera/front/image_raw
       Value: true
+    # Arka kamera (açmak için kutuyu işaretleyin): /camera/rear/image_raw (RViz'de ayrı küçük bir pencere olarak açılır).
+    - Class: rviz_default_plugins/Image
+      Enabled: false
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: Kamera arka
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /camera/rear/image_raw
+      Value: false
+    # Nişan kamerası (açmak için kutuyu işaretleyin): /camera/aim/image_raw (RViz'de ayrı küçük bir pencere olarak açılır).
+    - Class: rviz_default_plugins/Image
+      Enabled: false
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: Kamera nişan
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /camera/aim/image_raw
+      Value: false
     # Odometri: /odom konumları ok olarak iz bırakır (son 100 ok, en az 0.1 m hareketle yenisi eklenir).
     - Angle Tolerance: 0.1
       Class: rviz_default_plugins/Odometry

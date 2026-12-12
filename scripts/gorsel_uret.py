@@ -65,6 +65,22 @@ def target_image():
     return image.resize((width // SCALE, height // SCALE), Image.LANCZOS)
 
 
+def stop_image():
+    """Rampadaki "STOP" işareti: yolun tamamını kaplayan 3.0 x 0.5 m'lik şerit (sarı zemin, siyah yazı).
+
+    Renk ve yazı TAHMİNİ: şartname yalnız "stop ifadeleri ile gösterilmiştir" diyor."""
+    width, height = 1800 * SCALE, 300 * SCALE
+    image = Image.new('RGB', (width, height), (255, 200, 0))
+    draw = ImageDraw.Draw(image)
+    edge = int(0.05 * height)
+    draw.rectangle((0, 0, width, edge), fill=BLACK)
+    draw.rectangle((0, height - edge, width, height), fill=BLACK)
+    probe = ImageFont.truetype(DEFAULT_FONT, 1000).getbbox('STOP')
+    font = ImageFont.truetype(DEFAULT_FONT, int(1000 * 0.55 * height / (probe[3] - probe[1])))
+    draw.text((width / 2, height / 2), 'STOP', font=font, fill=BLACK, anchor='mm')
+    return image.resize((width // SCALE, height // SCALE), Image.LANCZOS)
+
+
 def write_surface(path, points):
     """Ön yüzü -x'e (yaklaşan araca) bakan düz bir yüzeyi OBJ olarak yazar.
 
@@ -88,6 +104,7 @@ def main():
     for number in range(1, 12):
         sign_image(number, font_file).save(os.path.join(out, f'tabela_{number}.png'), optimize=True)
     target_image().save(os.path.join(out, 'hedef.png'), optimize=True)
+    stop_image().save(os.path.join(out, 'stop.png'), optimize=True)
     # Birim çaplı daire (modelde gerçek çapla ölçeklenir) ve birim kare.
     circle = [(0.5 * math.cos(a), 0.5 * math.sin(a), 0.5 + 0.5 * math.cos(a), 0.5 + 0.5 * math.sin(a))
               for a in (2 * math.pi * i / 64 for i in range(64))]
